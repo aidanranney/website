@@ -286,7 +286,85 @@ defmodule PortfolioWeb.MovieNightLive.Show do
       </section>
 
       <section :if={@night.phase == "nominating"}>
-        <.form for={@form} id="search-form" phx-change="search" class="mt-4">
+        <h2 class="mt-4 text-xs font-semibold uppercase tracking-widest text-zinc-500">Nominees</h2>
+        <div id="candidates" phx-update="stream" class="mt-3 grid gap-4 sm:grid-cols-2">
+          <article
+            :for={{dom_id, item} <- @streams.candidates}
+            id={dom_id}
+            data-tmdb-id={item.candidate.tmdb_id}
+            class="flex gap-4 rounded-lg border border-zinc-200 bg-white p-4"
+          >
+            <div class="w-20 shrink-0">
+              <%= if item.movie && item.movie.poster_path do %>
+                <img
+                  src={TMDB.poster_url(item.movie.poster_path)}
+                  alt={item.movie.title}
+                  class="aspect-2/3 w-full rounded object-cover"
+                  loading="lazy"
+                />
+              <% else %>
+                <div class="flex aspect-2/3 w-full items-center justify-center rounded bg-zinc-100 text-center text-[10px] text-zinc-500">
+                  No poster
+                </div>
+              <% end %>
+            </div>
+
+            <div class="min-w-0 flex-1">
+              <h3 class="font-semibold text-zinc-900">
+                {if item.movie, do: item.movie.title, else: "Film ##{item.candidate.tmdb_id}"}
+              </h3>
+              <p :if={item.movie && item.movie.year} class="text-xs text-zinc-500">
+                {item.movie.year}
+              </p>
+              <p
+                :if={item.movie && item.movie.overview}
+                class="mt-2 line-clamp-3 text-xs text-zinc-600"
+              >
+                {item.movie.overview}
+              </p>
+
+              <%= if @night.phase == "voting" do %>
+                <div class="mt-3 flex items-center gap-3">
+                  <button
+                    id={"vote-#{item.id}"}
+                    type="button"
+                    phx-click="vote"
+                    phx-value-id={item.id}
+                    class={[
+                      "rounded-md px-3 py-1.5 text-xs font-medium transition",
+                      if(item.voted?,
+                        do: "border border-zinc-300 text-zinc-700 hover:border-zinc-900",
+                        else: "bg-zinc-900 text-white hover:bg-zinc-700"
+                      )
+                    ]}
+                  >
+                    {if item.voted?, do: "Remove vote", else: "Vote"}
+                  </button>
+                  <span id={"votes-#{item.id}"} class="text-xs text-zinc-500">
+                    {item.votes} {if item.votes == 1, do: "vote", else: "votes"}
+                  </span>
+                </div>
+              <% end %>
+
+              <%= if @night.phase == "nominating" && item.mine? do %>
+                <button
+                  id={"withdraw-#{item.id}"}
+                  type="button"
+                  phx-click="withdraw"
+                  phx-value-id={item.id}
+                  class="mt-3 text-xs text-zinc-500 underline transition hover:text-zinc-900"
+                >
+                  Withdraw my nomination
+                </button>
+              <% end %>
+            </div>
+          </article>
+          <p id="candidates-empty" class="hidden only:block mt-3 text-sm text-zinc-500">
+            No films nominated yet.
+          </p>
+        </div>
+
+        <.form for={@form} id="search-form" phx-change="search" class="mt-8">
           <.input
             field={@form[:query]}
             id="search-input"
@@ -329,79 +407,6 @@ defmodule PortfolioWeb.MovieNightLive.Show do
           Loading more films…
         </div>
       </section>
-
-      <h2 class="mt-8 text-xs font-semibold uppercase tracking-widest text-zinc-500">Nominees</h2>
-      <div id="candidates" phx-update="stream" class="mt-3 grid gap-4 sm:grid-cols-2">
-        <article
-          :for={{dom_id, item} <- @streams.candidates}
-          id={dom_id}
-          data-tmdb-id={item.candidate.tmdb_id}
-          class="flex gap-4 rounded-lg border border-zinc-200 bg-white p-4"
-        >
-          <div class="w-20 shrink-0">
-            <%= if item.movie && item.movie.poster_path do %>
-              <img
-                src={TMDB.poster_url(item.movie.poster_path)}
-                alt={item.movie.title}
-                class="aspect-2/3 w-full rounded object-cover"
-                loading="lazy"
-              />
-            <% else %>
-              <div class="flex aspect-2/3 w-full items-center justify-center rounded bg-zinc-100 text-center text-[10px] text-zinc-500">
-                No poster
-              </div>
-            <% end %>
-          </div>
-
-          <div class="min-w-0 flex-1">
-            <h3 class="font-semibold text-zinc-900">
-              {if item.movie, do: item.movie.title, else: "Film ##{item.candidate.tmdb_id}"}
-            </h3>
-            <p :if={item.movie && item.movie.year} class="text-xs text-zinc-500">{item.movie.year}</p>
-            <p :if={item.movie && item.movie.overview} class="mt-2 line-clamp-3 text-xs text-zinc-600">
-              {item.movie.overview}
-            </p>
-
-            <%= if @night.phase == "voting" do %>
-              <div class="mt-3 flex items-center gap-3">
-                <button
-                  id={"vote-#{item.id}"}
-                  type="button"
-                  phx-click="vote"
-                  phx-value-id={item.id}
-                  class={[
-                    "rounded-md px-3 py-1.5 text-xs font-medium transition",
-                    if(item.voted?,
-                      do: "border border-zinc-300 text-zinc-700 hover:border-zinc-900",
-                      else: "bg-zinc-900 text-white hover:bg-zinc-700"
-                    )
-                  ]}
-                >
-                  {if item.voted?, do: "Remove vote", else: "Vote"}
-                </button>
-                <span id={"votes-#{item.id}"} class="text-xs text-zinc-500">
-                  {item.votes} {if item.votes == 1, do: "vote", else: "votes"}
-                </span>
-              </div>
-            <% end %>
-
-            <%= if @night.phase == "nominating" && item.mine? do %>
-              <button
-                id={"withdraw-#{item.id}"}
-                type="button"
-                phx-click="withdraw"
-                phx-value-id={item.id}
-                class="mt-3 text-xs text-zinc-500 underline transition hover:text-zinc-900"
-              >
-                Withdraw my nomination
-              </button>
-            <% end %>
-          </div>
-        </article>
-        <p id="candidates-empty" class="hidden only:block mt-3 text-sm text-zinc-500">
-          No films nominated yet.
-        </p>
-      </div>
 
       <.tmdb_attribution />
     </Layouts.app>
