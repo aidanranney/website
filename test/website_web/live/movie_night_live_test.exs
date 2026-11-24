@@ -68,9 +68,9 @@ defmodule PortfolioWeb.MovieNightLiveTest do
   test "logged-out visitors are redirected to log in", %{conn: conn} do
     night = movie_night_fixture()
 
-    assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(conn, ~p"/movie-night")
+    assert {:error, {:redirect, %{to: "/login"}}} = live(conn, ~p"/movie-night")
 
-    assert {:error, {:redirect, %{to: "/users/log-in"}}} =
+    assert {:error, {:redirect, %{to: "/login"}}} =
              live(conn, ~p"/movie-night/#{night.id}")
   end
 

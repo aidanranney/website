@@ -5,7 +5,7 @@ defmodule PortfolioWeb.AdminLiveTest do
   import Portfolio.AccountsFixtures
 
   test "redirects logged-out visitors to log in", %{conn: conn} do
-    assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(conn, ~p"/admin")
+    assert {:error, {:redirect, %{to: "/login"}}} = live(conn, ~p"/admin")
   end
 
   test "redirects non-admin users home", %{conn: conn} do

@@ -22,7 +22,7 @@ defmodule PortfolioWeb.AdminMovieNightLiveTest do
 
   test "logged-out visitors are redirected from every admin route", %{conn: conn} do
     for path <- admin_paths() do
-      assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(conn, path)
+      assert {:error, {:redirect, %{to: "/login"}}} = live(conn, path)
     end
   end
 

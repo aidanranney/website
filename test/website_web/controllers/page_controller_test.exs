@@ -27,7 +27,7 @@ defmodule PortfolioWeb.PageControllerTest do
     html = conn |> get(~p"/") |> html_response(200)
     assert html =~ ~s(href="/about")
     assert html =~ ~s(href="/contact")
-    refute html =~ ~s(href="/users/log-in")
+    refute html =~ ~s(href="/login")
     refute html =~ ~s(href="/users/register")
     refute html =~ ~s(href="/users/settings")
   end
@@ -36,6 +36,6 @@ defmodule PortfolioWeb.PageControllerTest do
     html = conn |> log_in_user(user_fixture()) |> get(~p"/") |> html_response(200)
     assert html =~ ~s(href="/users/settings")
     assert html =~ "Log out"
-    refute html =~ ~s(href="/users/log-in")
+    refute html =~ ~s(href="/login")
   end
 end
