@@ -404,12 +404,14 @@ defmodule Portfolio.AccountsTest do
       assert_no_email_sent()
     end
 
-    test "re-issues an invite for an existing unconfirmed user" do
+    test "re-issues an invite for an existing unconfirmed user, revoking the old link" do
       email = unique_user_email()
-      {:ok, {user1, _}} = Accounts.invite_user(email)
+      {:ok, {user1, token1}} = Accounts.invite_user(email)
       {:ok, {user2, token2}} = Accounts.invite_user(email)
       assert user1.id == user2.id
       assert is_binary(token2)
+      refute Accounts.get_user_by_invite_token(token1)
+      assert Accounts.get_user_by_invite_token(token2)
     end
 
     test "errors when the email is already a confirmed user" do

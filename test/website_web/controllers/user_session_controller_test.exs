@@ -126,6 +126,37 @@ defmodule PortfolioWeb.UserSessionControllerTest do
     end
   end
 
+  describe "POST /login - invite" do
+    test "confirms and logs in the invited user", %{conn: conn} do
+      {:ok, {user, token}} = Accounts.invite_user(unique_user_email())
+
+      conn =
+        post(conn, ~p"/login", %{
+          "user" => %{"token" => token},
+          "_action" => "invited"
+        })
+
+      assert get_session(conn, :user_token)
+      assert redirected_to(conn) == ~p"/"
+      assert Accounts.get_user!(user.id).confirmed_at
+    end
+
+    test "rejects an invalid or already-consumed invite token", %{conn: conn} do
+      {:ok, {_user, token}} = Accounts.invite_user(unique_user_email())
+      {:ok, _} = Accounts.login_user_by_invite(token)
+
+      conn =
+        post(conn, ~p"/login", %{
+          "user" => %{"token" => token},
+          "_action" => "invited"
+        })
+
+      refute get_session(conn, :user_token)
+      assert redirected_to(conn) == ~p"/login"
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "invalid or it has expired"
+    end
+  end
+
   describe "DELETE /users/log-out" do
     test "logs the user out", %{conn: conn, user: user} do
       conn = conn |> log_in_user(user) |> delete(~p"/users/log-out")

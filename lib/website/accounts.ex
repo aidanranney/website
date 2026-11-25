@@ -107,6 +107,7 @@ defmodule Portfolio.Accounts do
   end
 
   defp issue_invite(user) do
+    Repo.delete_all(from(UserToken, where: [user_id: ^user.id, context: "invite"]))
     {encoded_token, user_token} = UserToken.build_invite_token(user)
     Repo.insert!(user_token)
     {user, encoded_token}
