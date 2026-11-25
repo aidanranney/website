@@ -80,6 +80,65 @@ defmodule Portfolio.Accounts do
     |> Repo.insert()
   end
 
+  ## Invites
+
+  @doc """
+  Invites a user by email, creating a pending (unconfirmed) account and an
+  invite token. Returns `{:ok, {user, encoded_token}}` so an admin can share
+  the invite link manually. No email is sent.
+
+  If the email already belongs to an unconfirmed user, a fresh invite token is
+  issued for that user. If it belongs to a confirmed user, returns
+  `{:error, :already_confirmed}`. Invalid emails return `{:error, changeset}`.
+  """
+  def invite_user(email) when is_binary(email) do
+    case get_user_by_email(email) do
+      %User{confirmed_at: nil} = user ->
+        {:ok, issue_invite(user)}
+
+      %User{} ->
+        {:error, :already_confirmed}
+
+      nil ->
+        with {:ok, user} <- register_user(%{email: email}) do
+          {:ok, issue_invite(user)}
+        end
+    end
+  end
+
+  defp issue_invite(user) do
+    {encoded_token, user_token} = UserToken.build_invite_token(user)
+    Repo.insert!(user_token)
+    {user, encoded_token}
+  end
+
+  @doc """
+  Gets the unconfirmed user for the given invite token, or nil.
+  """
+  def get_user_by_invite_token(token) do
+    with {:ok, query} <- UserToken.verify_invite_token_query(token),
+         {user, _token} <- Repo.one(query) do
+      user
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  Accepts an invite token: confirms the user, logs them in, and expires all
+  of their tokens (consuming the invite).
+  """
+  def login_user_by_invite(token) do
+    with {:ok, query} <- UserToken.verify_invite_token_query(token),
+         {%User{} = user, _token} <- Repo.one(query) do
+      user
+      |> User.confirm_changeset()
+      |> update_user_and_delete_all_tokens()
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
   ## Settings
 
   @doc """

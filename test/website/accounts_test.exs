@@ -4,6 +4,7 @@ defmodule Portfolio.AccountsTest do
   alias Portfolio.Accounts
 
   import Portfolio.AccountsFixtures
+  import Swoosh.TestAssertions
   alias Portfolio.Accounts.{Scope, User, UserToken}
 
   describe "get_user_by_email/1" do
@@ -386,6 +387,64 @@ defmodule Portfolio.AccountsTest do
       assert user_token.user_id == user.id
       assert user_token.sent_to == user.email
       assert user_token.context == "login"
+    end
+  end
+
+  describe "invite_user/1" do
+    test "creates an unconfirmed user with an invite token and sends no email" do
+      email = unique_user_email()
+      {:ok, {user, token}} = Accounts.invite_user(email)
+      assert user.email == email
+      assert is_nil(user.confirmed_at)
+      assert is_binary(token)
+      {:ok, decoded} = Base.url_decode64(token, padding: false)
+      ut = Repo.get_by(UserToken, token: :crypto.hash(:sha256, decoded))
+      assert ut.context == "invite"
+      assert ut.user_id == user.id
+      assert_no_email_sent()
+    end
+
+    test "re-issues an invite for an existing unconfirmed user" do
+      email = unique_user_email()
+      {:ok, {user1, _}} = Accounts.invite_user(email)
+      {:ok, {user2, token2}} = Accounts.invite_user(email)
+      assert user1.id == user2.id
+      assert is_binary(token2)
+    end
+
+    test "errors when the email is already a confirmed user" do
+      user = user_fixture()
+      assert {:error, :already_confirmed} = Accounts.invite_user(user.email)
+    end
+
+    test "returns a changeset error for an invalid email" do
+      assert {:error, %Ecto.Changeset{}} = Accounts.invite_user("not valid")
+    end
+  end
+
+  describe "login_user_by_invite/1" do
+    test "confirms and logs in an unconfirmed invited user" do
+      {:ok, {user, token}} = Accounts.invite_user(unique_user_email())
+      {:ok, {logged_in, _expired}} = Accounts.login_user_by_invite(token)
+      assert logged_in.id == user.id
+      assert Accounts.get_user!(user.id).confirmed_at
+    end
+
+    test "rejects an expired invite token" do
+      {:ok, {_user, token}} = Accounts.invite_user(unique_user_email())
+      {:ok, decoded} = Base.url_decode64(token, padding: false)
+      offset_user_token(:crypto.hash(:sha256, decoded), -15, :day)
+      assert {:error, :not_found} = Accounts.login_user_by_invite(token)
+    end
+
+    test "rejects a token for an already confirmed user" do
+      {:ok, {_user, token}} = Accounts.invite_user(unique_user_email())
+      {:ok, _} = Accounts.login_user_by_invite(token)
+      assert {:error, :not_found} = Accounts.login_user_by_invite(token)
+    end
+
+    test "rejects a garbage token" do
+      assert {:error, :not_found} = Accounts.login_user_by_invite("oops")
     end
   end
 

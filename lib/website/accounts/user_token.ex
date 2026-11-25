@@ -11,6 +11,7 @@ defmodule Portfolio.Accounts.UserToken do
   @magic_link_validity_in_minutes 15
   @change_email_validity_in_days 7
   @session_validity_in_days 14
+  @invite_validity_in_days 14
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
@@ -84,6 +85,17 @@ defmodule Portfolio.Accounts.UserToken do
     build_hashed_token(user, context, user.email)
   end
 
+  @doc """
+  Builds a long-lived, single-use invite token for a not-yet-confirmed user.
+
+  Unlike magic link tokens, invite tokens are shared manually by an admin
+  rather than emailed, so they are valid for a longer period. They are only
+  ever valid while the user remains unconfirmed (see `verify_invite_token_query/1`).
+  """
+  def build_invite_token(user) do
+    build_hashed_token(user, "invite", user.email)
+  end
+
   defp build_hashed_token(user, context, sent_to) do
     token = :crypto.strong_rand_bytes(@rand_size)
     hashed_token = :crypto.hash(@hash_algorithm, token)
@@ -116,6 +128,35 @@ defmodule Portfolio.Accounts.UserToken do
             join: user in assoc(token, :user),
             where: token.inserted_at > ago(^@magic_link_validity_in_minutes, "minute"),
             where: token.sent_to == user.email,
+            select: {user, token}
+
+        {:ok, query}
+
+      :error ->
+        :error
+    end
+  end
+
+  @doc """
+  Checks if the token is valid and returns its underlying lookup query.
+
+  If found, the query returns a tuple of the form `{user, token}`.
+
+  The given token is valid if it matches its hashed counterpart in the
+  database, has not expired (after @invite_validity_in_days), and the
+  associated user is still unconfirmed. Once the user is confirmed the
+  invite can no longer be used.
+  """
+  def verify_invite_token_query(token) do
+    case Base.url_decode64(token, padding: false) do
+      {:ok, decoded_token} ->
+        hashed_token = :crypto.hash(@hash_algorithm, decoded_token)
+
+        query =
+          from token in by_token_and_context_query(hashed_token, "invite"),
+            join: user in assoc(token, :user),
+            where: token.inserted_at > ago(@invite_validity_in_days, "day"),
+            where: is_nil(user.confirmed_at),
             select: {user, token}
 
         {:ok, query}
