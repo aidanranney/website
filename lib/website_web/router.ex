@@ -81,6 +81,7 @@ defmodule PortfolioWeb.Router do
       on_mount: [{PortfolioWeb.UserAuth, :mount_current_scope}] do
       live "/login", UserLive.Login, :new
       live "/login/:token", UserLive.Confirmation, :new
+      live "/invite/:token", UserLive.Invite, :new
     end
 
     post "/login", UserSessionController, :create
