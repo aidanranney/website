@@ -30,6 +30,7 @@ defmodule PortfolioWeb.Router do
 
     live_session :admin, on_mount: [{PortfolioWeb.UserAuth, :require_admin}] do
       live "/", AdminLive, :index
+      live "/invites", AdminInviteLive, :index
       live "/movie-nights", AdminMovieNightLive, :index
       live "/movie-nights/new", AdminMovieNightLive, :new
       live "/movie-nights/:id/edit", AdminMovieNightLive, :edit
